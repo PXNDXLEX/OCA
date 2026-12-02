@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ocarina Studio 12H</string>
+    <string name="title_activity_main">Ocarina Studio 12H</string>
+    <string name="package_name">com.ocarinastudio.app12h</string>
+    <string name="custom_url_scheme">com.ocarinastudio.app12h</string>
+</resources>

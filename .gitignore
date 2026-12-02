@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+
+# Build outputs & executables (never commit binaries!)
+dist/
+dist-electron/
+release/
+*.exe
+*.msi
+*.apk
+*.aab
+*.dmg
+*.AppImage
+
+# Downloaded runtime binaries (fetched automatically by GitHub Actions)
+resources/bin/yt-dlp.exe
+resources/bin/yt-dlp
+
+# Local SQLite databases & logs
+*.db
+*.db.tmp
+*.sqlite
+*.log
+
+# Android / Gradle generated build artifacts
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+
+# OS / IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

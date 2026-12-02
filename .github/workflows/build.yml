@@ -1,0 +1,91 @@
+name: Compilar Windows EXE y Android APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build-windows-exe:
+    name: Windows Portable (.exe)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Descargar motor de audio YouTube (yt-dlp.exe)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "resources/bin" | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile "resources/bin/yt-dlp.exe"
+
+      - name: Verificar TypeScript
+        run: npx tsc --noEmit
+
+      - name: Compilar y empaquetar OcarinaStudio12H.exe
+        run: npm run package:win
+
+      - name: Subir artefacto Windows (.exe)
+        uses: actions/upload-artifact@v4
+        with:
+          name: OcarinaStudio12H-Windows-EXE
+          path: release/OcarinaStudio12H.exe
+          retention-days: 30
+
+  build-android-apk:
+    name: Android App (.apk)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Configurar Java 21 (para Gradle / Capacitor Android)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Verificar TypeScript y compilar frontend
+        run: |
+          npx tsc --noEmit
+          npm run build:renderer
+
+      - name: Sincronizar proyecto Android con Capacitor
+        run: npx cap sync android
+
+      - name: Aceptar licencias del SDK de Android
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Compilar APK de Android
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../OcarinaStudio12H-Android.apk
+
+      - name: Subir artefacto Android (.apk)
+        uses: actions/upload-artifact@v4
+        with:
+          name: OcarinaStudio12H-Android-APK
+          path: OcarinaStudio12H-Android.apk
+          retention-days: 30
