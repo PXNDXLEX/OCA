@@ -490,11 +490,14 @@ export const PracticeMode: React.FC<PracticeModeProps> = ({
     return { hits, total, pct };
   }, [notes, outcomes]);
 
+  const isCompactMobile =
+    typeof window !== 'undefined' && (window.innerWidth < 820 || window.innerHeight < 540);
+
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      {/* Top Practice Controls Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3 dark:border-slate-800 dark:bg-slate-950/60">
-        <div className="flex flex-wrap items-center gap-3">
+      {/* Top Practice Controls Bar (single-row scroll on phones) */}
+      <div className="flex flex-nowrap lg:flex-wrap items-center justify-between gap-2 overflow-x-auto no-scrollbar border-b border-slate-200 bg-white px-3 py-2 sm:px-5 sm:py-3 dark:border-slate-800 dark:bg-slate-950/60">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           {/* Song selector */}
           <select
             value={selectedSong?.id ?? ''}
@@ -585,7 +588,7 @@ export const PracticeMode: React.FC<PracticeModeProps> = ({
         </div>
 
         {/* Start / Stop + Mic Button */}
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={() => (micActive ? stopMicrophone() : void startMicrophone())}
@@ -632,11 +635,11 @@ export const PracticeMode: React.FC<PracticeModeProps> = ({
       )}
 
       {/* Main HUD + Score Area */}
-      <div className="flex-1 overflow-y-auto p-5 space-y-5">
+      <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-3 sm:space-y-5">
         {/* Live Practice HUD */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-12">
           {/* Target Note Card */}
-          <div className="lg:col-span-5 relative flex flex-col items-center justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/80">
+          <div className="md:col-span-5 relative flex flex-col items-center justify-between rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/80">
             <div className="flex w-full items-center justify-between text-xs">
               <span className="font-bold uppercase tracking-wider text-indigo-500">
                 Nota a tocar ({Math.min(currentIndex + 1, notes.length)}/{notes.length})
@@ -716,7 +719,7 @@ export const PracticeMode: React.FC<PracticeModeProps> = ({
           </div>
 
           {/* Real-Time Microphone & Tuner Panel */}
-          <div className="lg:col-span-4 flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/80">
+          <div className="md:col-span-4 flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/80">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400">
                 <Activity className="h-4 w-4" />
@@ -805,7 +808,7 @@ export const PracticeMode: React.FC<PracticeModeProps> = ({
           </div>
 
           {/* Score + Recent History */}
-          <div className="lg:col-span-3 flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/80">
+          <div className="md:col-span-3 flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/80">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Puntuación
@@ -858,7 +861,7 @@ export const PracticeMode: React.FC<PracticeModeProps> = ({
               Verde = acertada • Rojo = fallada • Clic en una nota para oír referencia
             </span>
           </div>
-          <div className="flex flex-wrap gap-2.5">
+          <div className={`flex flex-wrap ${isCompactMobile ? 'gap-1.5' : 'gap-2.5'}`}>
             {notes.map((note, idx) => (
               <div
                 key={note.id}
@@ -872,6 +875,7 @@ export const PracticeMode: React.FC<PracticeModeProps> = ({
                   displayMode={settings.displayMode}
                   notationStyle={settings.notationStyle}
                   showOctave={settings.showOctave}
+                  cardSize={isCompactMobile ? 'xs' : 'sm'}
                   practiceStatus={
                     phase === 'idle'
                       ? undefined

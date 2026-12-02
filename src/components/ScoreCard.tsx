@@ -21,6 +21,7 @@ interface ScoreCardProps {
   displayMode: DisplayMode;
   notationStyle: NotationStyle;
   showOctave: boolean;
+  cardSize?: 'xs' | 'sm' | 'md';
   isPlaying?: boolean;
   practiceStatus?: 'pending' | 'current' | 'hit' | 'miss';
   editable?: boolean;
@@ -69,6 +70,7 @@ export const ScoreCard: React.FC<ScoreCardProps> = ({
   displayMode,
   notationStyle,
   showOctave,
+  cardSize = 'sm',
   isPlaying = false,
   practiceStatus,
   editable = false,
@@ -101,10 +103,14 @@ export const ScoreCard: React.FC<ScoreCardProps> = ({
   }, [editable, isProblem, effectiveMidi, disabledMidis]);
 
   const durInfo = formatDurationBadge(note.duration);
+  const isCompact = cardSize === 'xs';
+  const isLarge = cardSize === 'md';
 
   // Subtle visual width scaling so longer durations look visibly longer on the score!
-  const extraWidthPx =
-    note.duration >= 3 ? 44 : note.duration >= 2 ? 28 : note.duration >= 1.5 ? 14 : 0;
+  const widthFactor = isCompact ? 0.55 : isLarge ? 1.25 : 1;
+  const extraWidthPx = Math.round(
+    (note.duration >= 3 ? 40 : note.duration >= 2 ? 26 : note.duration >= 1.5 ? 12 : 0) * widthFactor
+  );
 
   const handlePlayTone = () => {
     if (effectiveMidi === null || isResizing) return;
@@ -198,59 +204,97 @@ export const ScoreCard: React.FC<ScoreCardProps> = ({
       }
     : {};
 
-  // Inline duration stepper (− [dur] +)
-  const renderDurationControls = () => (
-    <div
-      className="flex items-center gap-0.5 rounded-md bg-slate-100/90 px-1 py-0.5 dark:bg-slate-800/90"
-      onClick={(e) => e.stopPropagation()}
-    >
-      {editable && onSetDuration && (
+  // Inline duration stepper (− [dur] + on sm/md; tap-to-cycle pill on xs compact mobile)
+  const renderDurationControls = () => {
+    if (isCompact) {
+      return (
         <button
           type="button"
-          onClick={() => onSetDuration(index, stepDuration(note.duration, -1))}
-          disabled={note.duration <= DURATION_STEPS[0]}
-          title="Acortar tiempo"
-          className="flex h-4 w-4 items-center justify-center rounded text-slate-500 hover:bg-indigo-500/20 hover:text-indigo-500 disabled:opacity-30 cursor-pointer"
+          onClick={(e) => {
+            if (editable && onSetDuration) {
+              e.stopPropagation();
+              const nextIdx =
+                (DURATION_STEPS.findIndex((d) => Math.abs(d - note.duration) < 0.05) + 1) %
+                DURATION_STEPS.length;
+              onSetDuration(index, DURATION_STEPS[nextIdx]);
+            }
+          }}
+          title={`Duración: ${durInfo.label} (toca para cambiar)`}
+          className="rounded bg-slate-100/90 px-1 py-0.2 text-[9px] font-bold text-slate-600 dark:bg-slate-800/90 dark:text-slate-300 cursor-pointer"
         >
-          <Minus className="h-2.5 w-2.5" />
+          {note.duration}t
         </button>
-      )}
-      <span
-        className="px-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300"
-        title={`Duración: ${durInfo.label} (usa −/+ o arrastra el borde derecho)`}
+      );
+    }
+
+    return (
+      <div
+        className="flex items-center gap-0.5 rounded-md bg-slate-100/90 px-1 py-0.5 dark:bg-slate-800/90"
+        onClick={(e) => e.stopPropagation()}
       >
-        {durInfo.symbol} {note.duration}t
-      </span>
-      {editable && onSetDuration && (
-        <button
-          type="button"
-          onClick={() => onSetDuration(index, stepDuration(note.duration, 1))}
-          disabled={note.duration >= DURATION_STEPS[DURATION_STEPS.length - 1]}
-          title="Alargar tiempo"
-          className="flex h-4 w-4 items-center justify-center rounded text-slate-500 hover:bg-indigo-500/20 hover:text-indigo-500 disabled:opacity-30 cursor-pointer"
+        {editable && onSetDuration && (
+          <button
+            type="button"
+            onClick={() => onSetDuration(index, stepDuration(note.duration, -1))}
+            disabled={note.duration <= DURATION_STEPS[0]}
+            title="Acortar tiempo"
+            className="flex h-4 w-4 items-center justify-center rounded text-slate-500 hover:bg-indigo-500/20 hover:text-indigo-500 disabled:opacity-30 cursor-pointer"
+          >
+            <Minus className="h-2.5 w-2.5" />
+          </button>
+        )}
+        <span
+          className="px-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300"
+          title={`Duración: ${durInfo.label} (usa −/+ o arrastra el borde derecho)`}
         >
-          <Plus className="h-2.5 w-2.5" />
-        </button>
-      )}
-    </div>
-  );
+          {durInfo.symbol} {note.duration}t
+        </span>
+        {editable && onSetDuration && (
+          <button
+            type="button"
+            onClick={() => onSetDuration(index, stepDuration(note.duration, 1))}
+            disabled={note.duration >= DURATION_STEPS[DURATION_STEPS.length - 1]}
+            title="Alargar tiempo"
+            className="flex h-4 w-4 items-center justify-center rounded text-slate-500 hover:bg-indigo-500/20 hover:text-indigo-500 disabled:opacity-30 cursor-pointer"
+          >
+            <Plus className="h-2.5 w-2.5" />
+          </button>
+        )}
+      </div>
+    );
+  };
 
   // Rest (Pausa) Card
   if (effectiveMidi === null) {
+    const restBaseW = isCompact
+      ? displayMode === 'solfege'
+        ? 52
+        : 66
+      : displayMode === 'solfege'
+        ? 84
+        : 96;
     return (
       <div
         ref={cardRef}
         {...dragProps}
-        style={{ minWidth: (displayMode === 'solfege' ? 84 : 96) + extraWidthPx }}
-        className={`group relative flex flex-col items-center justify-between rounded-xl border border-dashed px-2.5 py-2 transition-all select-none ${
+        style={{ minWidth: restBaseW + extraWidthPx }}
+        className={`group relative flex flex-col items-center justify-between rounded-xl border border-dashed ${
+          isCompact ? 'px-1.5 py-1.5' : 'px-2.5 py-2'
+        } transition-all select-none ${
           editable ? 'cursor-grab active:cursor-grabbing' : ''
         } ${statusClasses} ${dropIndicatorClass} ${
-          displayMode === 'solfege' ? 'min-h-[82px]' : 'min-h-[114px]'
+          isCompact
+            ? displayMode === 'solfege'
+              ? 'min-h-[58px]'
+              : 'min-h-[78px]'
+            : displayMode === 'solfege'
+              ? 'min-h-[82px]'
+              : 'min-h-[114px]'
         }`}
         title={`Silencio (${durInfo.label}) — Arrastra para mover o usa −/+ para cambiar tiempo`}
       >
         <div className="flex w-full items-center justify-between gap-1">
-          {editable && (
+          {editable && !isCompact && (
             <GripVertical className="h-3 w-3 shrink-0 text-slate-300 group-hover:text-indigo-400 dark:text-slate-600" />
           )}
           {renderDurationControls()}
@@ -270,11 +314,19 @@ export const ScoreCard: React.FC<ScoreCardProps> = ({
           </button>
         )}
 
-        <div className="flex flex-col items-center my-1">
-          <span className="text-2xl font-bold text-slate-400 dark:text-slate-500 leading-none">
+        <div className="flex flex-col items-center my-0.5">
+          <span
+            className={`${
+              isCompact ? 'text-lg' : 'text-2xl'
+            } font-bold text-slate-400 dark:text-slate-500 leading-none`}
+          >
             𝄽
           </span>
-          <span className="mt-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+          <span
+            className={`mt-0.5 ${
+              isCompact ? 'text-[9px]' : 'text-[11px]'
+            } font-semibold text-slate-400 dark:text-slate-500`}
+          >
             Pausa
           </span>
         </div>
@@ -292,6 +344,17 @@ export const ScoreCard: React.FC<ScoreCardProps> = ({
   }
 
   const label = getMidiLabel(effectiveMidi, notationStyle, showOctave);
+  const noteBaseW = isCompact
+    ? displayMode === 'solfege'
+      ? 56
+      : 74
+    : isLarge
+      ? displayMode === 'solfege'
+        ? 104
+        : 136
+      : displayMode === 'solfege'
+        ? 88
+        : 112;
 
   return (
     <div
@@ -306,7 +369,7 @@ export const ScoreCard: React.FC<ScoreCardProps> = ({
           handlePlayTone();
         }
       }}
-      style={{ minWidth: (displayMode === 'solfege' ? 88 : 112) + extraWidthPx }}
+      style={{ minWidth: noteBaseW + extraWidthPx }}
       title={
         isOutOfRange
           ? `${label} — Fuera del rango de la ocarina 12H (La4–Fa6). Clic para escuchar, arrastra para mover.`
@@ -314,14 +377,16 @@ export const ScoreCard: React.FC<ScoreCardProps> = ({
             ? `${label} — Digitación deshabilitada. Clic para escuchar, arrastra para mover.`
             : `${label} — Clic para escuchar • Arrastra para mover • Borde derecho para alargar tiempo`
       }
-      className={`group relative flex cursor-pointer flex-col items-center justify-between rounded-xl border px-2.5 py-2 transition-all duration-150 select-none ${statusClasses} ${dropIndicatorClass} ${
+      className={`group relative flex cursor-pointer flex-col items-center justify-between rounded-xl border ${
+        isCompact ? 'px-1.5 py-1.5' : 'px-2.5 py-2'
+      } transition-all duration-150 select-none ${statusClasses} ${dropIndicatorClass} ${
         clickedPulse ? 'animate-note-pulse' : ''
-      } ${displayMode === 'solfege' ? 'py-2.5' : ''}`}
+      } ${displayMode === 'solfege' ? (isCompact ? 'py-1.5' : 'py-2.5') : ''}`}
     >
       {/* Top bar: drag grip + duration stepper + status/sound */}
-      <div className="flex w-full items-center justify-between gap-1 text-[10px]">
+      <div className="flex w-full items-center justify-between gap-0.5 text-[10px]">
         <div className="flex items-center gap-0.5">
-          {editable && (
+          {editable && !isCompact && (
             <GripVertical className="h-3 w-3 shrink-0 cursor-grab text-slate-300 group-hover:text-indigo-400 dark:text-slate-600" />
           )}
           {renderDurationControls()}
@@ -335,7 +400,9 @@ export const ScoreCard: React.FC<ScoreCardProps> = ({
             <AlertTriangle className="h-2.5 w-2.5" />
           </span>
         ) : (
-          <Volume2 className="h-3 w-3 shrink-0 text-slate-300 transition-colors group-hover:text-indigo-500 dark:text-slate-600 dark:group-hover:text-indigo-400" />
+          !isCompact && (
+            <Volume2 className="h-3 w-3 shrink-0 text-slate-300 transition-colors group-hover:text-indigo-500 dark:text-slate-600 dark:group-hover:text-indigo-400" />
+          )
         )}
       </div>
 
@@ -373,18 +440,22 @@ export const ScoreCard: React.FC<ScoreCardProps> = ({
 
       {/* Ocarina holes diagram */}
       {(displayMode === 'both' || displayMode === 'holes') && (
-        <div className="my-1.5 flex items-center justify-center">
+        <div className={`${isCompact ? 'my-0.5' : 'my-1.5'} flex items-center justify-center`}>
           {ocarinaNote ? (
             <OcarinaDiagram
               holes={ocarinaNote.holes}
-              size="sm"
+              size={isCompact ? 'xs' : isLarge ? 'md' : 'sm'}
               disabled={isDisabledFingering}
               active={isPlaying || practiceStatus === 'current' || clickedPulse}
             />
           ) : (
-            <div className="flex h-[58px] w-[92px] flex-col items-center justify-center rounded-lg border border-dashed border-amber-400/70 bg-amber-500/10 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-              <span>Fuera de</span>
-              <span>rango 12H</span>
+            <div
+              className={`flex ${
+                isCompact ? 'h-[40px] w-[64px] text-[8px]' : 'h-[58px] w-[92px] text-[10px]'
+              } flex-col items-center justify-center rounded-lg border border-dashed border-amber-400/70 bg-amber-500/10 font-semibold text-amber-700 dark:text-amber-300`}
+            >
+              <span>Fuera</span>
+              <span>rango</span>
             </div>
           )}
         </div>
@@ -395,7 +466,13 @@ export const ScoreCard: React.FC<ScoreCardProps> = ({
         <div className="flex flex-col items-center">
           <span
             className={`font-bold tracking-tight ${
-              displayMode === 'solfege' ? 'text-xl my-1' : 'text-sm'
+              displayMode === 'solfege'
+                ? isCompact
+                  ? 'text-sm my-0.5'
+                  : 'text-xl my-1'
+                : isCompact
+                  ? 'text-[11px]'
+                  : 'text-sm'
             } ${
               isProblem
                 ? 'text-amber-700 dark:text-amber-300'

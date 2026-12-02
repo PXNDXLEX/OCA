@@ -79,8 +79,14 @@ export const ScoreWorkspace: React.FC<ScoreWorkspaceProps> = ({
   const [unrecognizedTokens, setUnrecognizedTokens] = useState<string[]>([]);
 
   const supportsYouTube = Boolean(window.ocarinaAPI?.fetchYouTubeAudio);
+  const isCompactViewport = () =>
+    typeof window !== 'undefined' && (window.innerWidth < 820 || window.innerHeight < 540);
   const [editorTab, setEditorTab] = useState<'text' | 'midi' | 'mp3' | 'youtube'>('text');
+  const [dockOpen, setDockOpen] = useState<boolean>(() => !isCompactViewport());
   const [dockExpanded, setDockExpanded] = useState(false);
+  const [cardSize, setCardSize] = useState<'xs' | 'sm' | 'md'>(() =>
+    isCompactViewport() ? 'xs' : 'sm'
+  );
   const [mobileLibraryOpen, setMobileLibraryOpen] = useState(false);
   const [playingIdx, setPlayingIdx] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -349,6 +355,7 @@ export const ScoreWorkspace: React.FC<ScoreWorkspaceProps> = ({
     onSelectSong(saved.id);
     setEditorTab('text');
     setDockExpanded(false);
+    if (isCompactViewport()) setDockOpen(false);
   };
 
   const handleAutoTranspose = () => {
@@ -483,9 +490,9 @@ export const ScoreWorkspace: React.FC<ScoreWorkspaceProps> = ({
 
       {/* Main Editor + Score Renderer */}
       <div className="flex flex-1 flex-col overflow-hidden">
-        {/* Top Song Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-200 bg-white px-4 py-2.5 dark:border-slate-800 dark:bg-slate-950/60">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
+        {/* Top Song Toolbar (single compact scrollable row on phones) */}
+        <div className="flex flex-nowrap md:flex-wrap items-center justify-between gap-2 overflow-x-auto no-scrollbar border-b border-slate-200 bg-white px-2.5 py-2 sm:px-5 sm:py-2.5 dark:border-slate-800 dark:bg-slate-950/60">
+          <div className="flex shrink-0 md:min-w-0 md:flex-1 items-center gap-2">
             <button
               type="button"
               onClick={() => setMobileLibraryOpen(true)}
@@ -501,8 +508,8 @@ export const ScoreWorkspace: React.FC<ScoreWorkspaceProps> = ({
                 setTitle(e.target.value);
                 setDirty(true);
               }}
-              placeholder="Título de la canción"
-              className="min-w-0 flex-1 sm:flex-none sm:w-64 rounded-xl border border-transparent bg-slate-100/80 px-3 py-1.5 text-sm font-bold text-slate-900 outline-none focus:border-indigo-500 focus:bg-white dark:bg-slate-900 dark:text-white dark:focus:bg-slate-900"
+              placeholder="Título"
+              className="w-32 sm:w-56 md:w-64 rounded-xl border border-transparent bg-slate-100/80 px-2.5 py-1 text-xs sm:text-sm font-bold text-slate-900 outline-none focus:border-indigo-500 focus:bg-white dark:bg-slate-900 dark:text-white dark:focus:bg-slate-900"
             />
             <input
               type="text"
@@ -517,7 +524,7 @@ export const ScoreWorkspace: React.FC<ScoreWorkspaceProps> = ({
           </div>
 
           {/* Playback + BPM + Transpose + Save */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {/* BPM control */}
             <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-900">
               <span className="font-semibold text-slate-500">BPM</span>
@@ -609,29 +616,56 @@ export const ScoreWorkspace: React.FC<ScoreWorkspaceProps> = ({
           </div>
         </div>
 
-        {/* Display Mode Bar + Disabled Fingering Alert */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-slate-50/80 px-5 py-2.5 dark:border-slate-800/80 dark:bg-slate-900/40">
-          {/* Display Mode Segmented Control */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-xl bg-slate-200/80 p-1 text-xs font-semibold dark:bg-slate-800">
+        {/* Display Mode Bar + Zoom + Disabled Fingering Alert (compact single-row scroll on phones) */}
+        <div className="flex flex-nowrap md:flex-wrap items-center justify-between gap-2 overflow-x-auto no-scrollbar border-b border-slate-200/80 bg-slate-50/80 px-2.5 py-1.5 sm:px-5 sm:py-2 dark:border-slate-800/80 dark:bg-slate-900/40">
+          {/* Display Mode Segmented Control + Zoom */}
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <div className="flex rounded-xl bg-slate-200/80 p-0.5 text-[11px] sm:text-xs font-semibold dark:bg-slate-800">
               {(
                 [
-                  { id: 'both', label: 'Huecos + Notas' },
-                  { id: 'holes', label: 'Solo Huecos' },
-                  { id: 'solfege', label: 'Solo Do Re Mi' },
+                  { id: 'both', label: 'Huecos+Notas' },
+                  { id: 'holes', label: 'Huecos' },
+                  { id: 'solfege', label: 'Do Re Mi' },
                 ] as Array<{ id: DisplayMode; label: string }>
               ).map((m) => (
                 <button
                   key={m.id}
                   type="button"
                   onClick={() => onUpdateSettings({ displayMode: m.id })}
-                  className={`rounded-lg px-3 py-1 transition cursor-pointer ${
+                  className={`rounded-lg px-2 sm:px-3 py-1 whitespace-nowrap transition cursor-pointer ${
                     settings.displayMode === m.id
                       ? 'bg-white text-indigo-600 shadow-xs dark:bg-slate-950 dark:text-indigo-400'
                       : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
                   }`}
                 >
                   {m.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Card Size / Zoom selector (S / M / L) — great for phones & landscape! */}
+            <div
+              className="flex rounded-xl bg-slate-200/80 p-0.5 text-[11px] font-bold dark:bg-slate-800"
+              title="Tamaño de las notas en pantalla"
+            >
+              {(
+                [
+                  { id: 'xs', label: 'S' },
+                  { id: 'sm', label: 'M' },
+                  { id: 'md', label: 'L' },
+                ] as Array<{ id: 'xs' | 'sm' | 'md'; label: string }>
+              ).map((sz) => (
+                <button
+                  key={sz.id}
+                  type="button"
+                  onClick={() => setCardSize(sz.id)}
+                  className={`rounded-lg px-2 py-1 transition cursor-pointer ${
+                    cardSize === sz.id
+                      ? 'bg-white text-indigo-600 shadow-xs dark:bg-slate-950 dark:text-indigo-400'
+                      : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                  }`}
+                >
+                  {sz.label}
                 </button>
               ))}
             </div>
@@ -644,98 +678,99 @@ export const ScoreWorkspace: React.FC<ScoreWorkspaceProps> = ({
                   notationStyle: settings.notationStyle === 'solfege' ? 'american' : 'solfege',
                 })
               }
-              className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+              className="rounded-xl border border-slate-200 bg-white px-2 py-1 text-[11px] sm:text-xs font-semibold text-slate-700 hover:border-indigo-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 whitespace-nowrap cursor-pointer"
             >
-              {settings.notationStyle === 'solfege' ? 'Do Re Mi' : 'C D E'}
+              {settings.notationStyle === 'solfege' ? 'Do Re' : 'C D'}
             </button>
 
-            <label className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer select-none">
+            <label className="hidden sm:flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400 cursor-pointer select-none whitespace-nowrap">
               <input
                 type="checkbox"
                 checked={settings.showOctave}
                 onChange={(e) => onUpdateSettings({ showOctave: e.target.checked })}
                 className="rounded accent-indigo-500"
               />
-              Mostrar octava
+              Octava
             </label>
 
-            {/* Draggable Pause Pill: drag directly between any two notes in the score! */}
+            {/* Draggable Pause Pill */}
             <div
               draggable
               onDragStart={(e) => handleDragStartPalette(null, e)}
               onClick={() => handleQuickInsertNote(null)}
-              title="Arrastra esta ficha entre dos notas para insertar una pausa, o haz clic para añadirla al final"
-              className="flex cursor-grab active:cursor-grabbing items-center gap-1.5 rounded-xl border border-dashed border-indigo-400/80 bg-indigo-50/70 px-3 py-1 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-500/60 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-900/50 select-none"
+              title="Arrastra esta ficha entre dos notas para insertar una pausa, o toca para añadirla al final"
+              className="flex cursor-grab active:cursor-grabbing items-center gap-1 rounded-xl border border-dashed border-indigo-400/80 bg-indigo-50/70 px-2.5 py-1 text-[11px] sm:text-xs font-bold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-500/60 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-900/50 whitespace-nowrap select-none"
             >
-              <GripHorizontal className="h-3.5 w-3.5" />
-              <span>𝄽 Arrastrar Pausa</span>
+              <GripHorizontal className="h-3 w-3" />
+              <span>𝄽 Pausa</span>
             </div>
           </div>
 
           {/* Warning & 1-click Auto-Transpose / Smart Note Adaptation buttons */}
           {playabilityStats.problems > 0 ? (
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-300/80 bg-amber-50 px-3 py-1.5 text-xs dark:border-amber-700/60 dark:bg-amber-950/40">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-500" />
+            <div className="flex shrink-0 items-center gap-1.5 rounded-xl border border-amber-300/80 bg-amber-50 px-2.5 py-1 text-[11px] sm:text-xs dark:border-amber-700/60 dark:bg-amber-950/40 whitespace-nowrap">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-500" />
               <span className="font-medium text-amber-800 dark:text-amber-200">
-                {playabilityStats.problems} nota(s) fuera de rango o deshabilitadas
+                {playabilityStats.problems} bloq.
               </span>
               {playabilityStats.suggestion.semitones !== transpose && (
                 <button
                   type="button"
                   onClick={handleAutoTranspose}
                   title="Transpone toda la canción para que quepan más notas"
-                  className="flex items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-amber-600 cursor-pointer"
+                  className="flex items-center gap-1 rounded-lg bg-amber-500 px-2 py-0.5 text-[10px] sm:text-[11px] font-bold text-white hover:bg-amber-600 cursor-pointer"
                 >
                   <Wand2 className="h-3 w-3" />
-                  Transponer (
                   {playabilityStats.suggestion.semitones >= 0
                     ? `+${playabilityStats.suggestion.semitones}`
-                    : playabilityStats.suggestion.semitones}{' '}
-                  st)
+                    : playabilityStats.suggestion.semitones}
+                  st
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => handleAdaptAllProblems('octave_first')}
                 title="Sube o baja una octava cada nota fuera de rango (ej. Sol4 → Sol5) manteniendo la armonía exacta"
-                className="flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-500 cursor-pointer"
+                className="flex items-center gap-1 rounded-lg bg-emerald-600 px-2 py-0.5 text-[10px] sm:text-[11px] font-bold text-white hover:bg-emerald-500 cursor-pointer"
               >
                 <Sparkles className="h-3 w-3" />
-                Adaptar por octava
+                Octava
               </button>
               <button
                 type="button"
                 onClick={() => handleAdaptAllProblems('nearest')}
                 title="Reemplaza cada nota fuera de rango por la digitación tocable más cercana (ej. Sol4 → La4)"
-                className="rounded-lg border border-amber-400/80 bg-white/80 px-2 py-1 text-[11px] font-bold text-amber-800 hover:bg-amber-100 dark:border-amber-600/60 dark:bg-slate-900/70 dark:text-amber-200 dark:hover:bg-amber-900/50 cursor-pointer"
+                className="rounded-lg border border-amber-400/80 bg-white/80 px-2 py-0.5 text-[10px] sm:text-[11px] font-bold text-amber-800 hover:bg-amber-100 dark:border-amber-600/60 dark:bg-slate-900/70 dark:text-amber-200 cursor-pointer"
               >
-                Nota más cercana
+                Cercana
               </button>
             </div>
           ) : (
-            <div className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-              ✓ Todas las notas ({playabilityStats.totalPitched}) son tocables en tu ocarina • Haz
-              clic en cualquier digitación para escuchar su tono
+            <div className="hidden lg:block text-xs font-medium text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+              ✓ Todas las notas ({playabilityStats.totalPitched}) son tocables • Toca cualquier
+              digitación para oír su tono
             </div>
           )}
         </div>
 
         {/* Visual Score Canvas */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-5 bg-slate-50/40 dark:bg-slate-950/30">
+        <div className="flex-1 overflow-y-auto p-2.5 sm:p-5 space-y-2.5 sm:space-y-4 bg-slate-50/40 dark:bg-slate-950/30">
           {notes.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center text-center text-slate-400">
-              <Music className="h-12 w-12 opacity-40" />
-              <p className="mt-3 text-sm font-semibold">Tu partitura está vacía</p>
+            <div className="flex h-full flex-col items-center justify-center text-center text-slate-400 px-4">
+              <Music className="h-10 w-10 opacity-40" />
+              <p className="mt-2 text-sm font-semibold">Tu partitura está vacía</p>
               <p className="mt-1 text-xs">
-                Escribe notas abajo (ej. <code>do re mi fa sol la si</code>) o sube una canción en
-                MP3.
+                Toca abajo en <strong>Escribir</strong>, <strong>Buscar MIDI</strong> o{' '}
+                <strong>Subir MP3</strong> para crear tu canción.
               </p>
             </div>
           ) : (
             noteLines.map((line, lIdx) => (
               <div
                 key={lIdx}
-                className="flex flex-wrap items-stretch gap-2.5 rounded-2xl border border-slate-200/70 bg-white/60 p-3.5 dark:border-slate-800/70 dark:bg-slate-900/30"
+                className={`flex flex-wrap items-stretch ${
+                  cardSize === 'xs' ? 'gap-1.5 p-2' : 'gap-2.5 p-3.5'
+                } rounded-2xl border border-slate-200/70 bg-white/60 dark:border-slate-800/70 dark:bg-slate-900/30`}
               >
                 {line.map(({ note, globalIndex }) => (
                   <React.Fragment key={note.id}>
@@ -747,6 +782,7 @@ export const ScoreWorkspace: React.FC<ScoreWorkspaceProps> = ({
                       displayMode={settings.displayMode}
                       notationStyle={settings.notationStyle}
                       showOctave={settings.showOctave}
+                      cardSize={cardSize}
                       isPlaying={playingIdx === globalIndex}
                       editable
                       isDragOver={dragTarget?.index === globalIndex}
@@ -762,7 +798,11 @@ export const ScoreWorkspace: React.FC<ScoreWorkspaceProps> = ({
                     />
                     {note.measureEnd && (
                       <div className="mx-0.5 flex items-center">
-                        <div className="h-16 w-[2px] rounded-full bg-slate-300/90 dark:bg-slate-700" />
+                        <div
+                          className={`${
+                            cardSize === 'xs' ? 'h-10' : 'h-16'
+                          } w-[2px] rounded-full bg-slate-300/90 dark:bg-slate-700`}
+                        />
                       </div>
                     )}
                   </React.Fragment>
@@ -772,73 +812,95 @@ export const ScoreWorkspace: React.FC<ScoreWorkspaceProps> = ({
           )}
         </div>
 
-        {/* Bottom Input Dock: Manual Text Editor, MP3 Importer, OR YouTube Link */}
-        <div className="border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/90">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-5 py-2 dark:border-slate-800">
-            <div className="flex flex-wrap items-center gap-1.5">
+        {/* Collapsible Bottom Input Dock (collapsed by default on mobile so score gets full screen!) */}
+        <div className="shrink-0 border-t border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/95">
+          <div className="flex flex-nowrap items-center justify-between gap-2 overflow-x-auto no-scrollbar border-b border-slate-200/80 px-2.5 py-1.5 sm:px-5 sm:py-2 dark:border-slate-800">
+            <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
               <button
                 type="button"
-                onClick={() => setEditorTab('text')}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
-                  editorTab === 'text'
+                onClick={() => {
+                  if (dockOpen && editorTab === 'text') {
+                    setDockOpen(false);
+                  } else {
+                    setEditorTab('text');
+                    setDockOpen(true);
+                  }
+                }}
+                className={`flex items-center gap-1 rounded-lg px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                  dockOpen && editorTab === 'text'
                     ? 'bg-indigo-600 text-white'
                     : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                 }`}
               >
                 <Keyboard className="h-3.5 w-3.5" />
-                Escribir Partitura
+                Escribir
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  setEditorTab('midi');
-                  setDockExpanded(true);
+                  if (dockOpen && editorTab === 'midi') {
+                    setDockOpen(false);
+                  } else {
+                    setEditorTab('midi');
+                    setDockOpen(true);
+                    setDockExpanded(true);
+                  }
                 }}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
-                  editorTab === 'midi'
+                className={`flex items-center gap-1 rounded-lg px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                  dockOpen && editorTab === 'midi'
                     ? 'bg-emerald-600 text-white shadow-sm'
                     : 'text-slate-600 hover:bg-emerald-50 hover:text-emerald-600 dark:text-slate-300 dark:hover:bg-emerald-950/50 dark:hover:text-emerald-400'
                 }`}
               >
                 <Globe className="h-3.5 w-3.5" />
-                Buscar Canción (MIDI Exacto)
+                Buscar MIDI
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  setEditorTab('mp3');
-                  setDockExpanded(true);
+                  if (dockOpen && editorTab === 'mp3') {
+                    setDockOpen(false);
+                  } else {
+                    setEditorTab('mp3');
+                    setDockOpen(true);
+                    setDockExpanded(true);
+                  }
                 }}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
-                  editorTab === 'mp3'
+                className={`flex items-center gap-1 rounded-lg px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                  dockOpen && editorTab === 'mp3'
                     ? 'bg-indigo-600 text-white'
                     : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                 }`}
               >
                 <FileAudio className="h-3.5 w-3.5" />
-                Subir MP3
+                MP3
               </button>
               {supportsYouTube && (
                 <button
                   type="button"
                   onClick={() => {
-                    setEditorTab('youtube');
-                    setDockExpanded(true);
+                    if (dockOpen && editorTab === 'youtube') {
+                      setDockOpen(false);
+                    } else {
+                      setEditorTab('youtube');
+                      setDockOpen(true);
+                      setDockExpanded(true);
+                    }
                   }}
-                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
-                    editorTab === 'youtube'
+                  className={`flex items-center gap-1 rounded-lg px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                    dockOpen && editorTab === 'youtube'
                       ? 'bg-rose-600 text-white shadow-sm'
                       : 'text-slate-600 hover:bg-rose-50 hover:text-rose-600 dark:text-slate-300 dark:hover:bg-rose-950/50 dark:hover:text-rose-400'
                   }`}
                 >
                   <Youtube className="h-3.5 w-3.5" />
-                  Desde YouTube
+                  YouTube
                 </button>
               )}
             </div>
 
-            <div className="flex items-center gap-3">
-              {editorTab === 'text' && (
+            <div className="flex shrink-0 items-center gap-1.5">
+              {dockOpen && editorTab === 'text' && (
                 <div className="hidden xl:flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                   <Sparkles className="h-3.5 w-3.5 text-indigo-500" />
                   <span>
@@ -849,28 +911,40 @@ export const ScoreWorkspace: React.FC<ScoreWorkspaceProps> = ({
                 </div>
               )}
 
+              {dockOpen && (
+                <button
+                  type="button"
+                  onClick={() => setDockExpanded((v) => !v)}
+                  title={dockExpanded ? 'Reducir altura del panel' : 'Ampliar altura del panel'}
+                  className="hidden sm:flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  {dockExpanded ? 'Normal' : 'Ampliar'}
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={() => setDockExpanded((v) => !v)}
-                title={dockExpanded ? 'Reducir panel inferior' : 'Expandir panel inferior'}
-                className="flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+                onClick={() => setDockOpen((v) => !v)}
+                title={dockOpen ? 'Ocultar panel para ver más partitura' : 'Mostrar editor'}
+                className="flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 whitespace-nowrap cursor-pointer"
               >
-                {dockExpanded ? (
+                {dockOpen ? (
                   <>
-                    <ChevronDown className="h-3.5 w-3.5" /> Reducir
+                    <ChevronDown className="h-3.5 w-3.5" /> Ocultar
                   </>
                 ) : (
                   <>
-                    <ChevronUp className="h-3.5 w-3.5" /> Ampliar
+                    <ChevronUp className="h-3.5 w-3.5" /> Abrir
                   </>
                 )}
               </button>
             </div>
           </div>
 
+          {dockOpen && (
           <div
-            className={`overflow-y-auto p-4 transition-all ${
-              dockExpanded ? 'max-h-[460px]' : 'max-h-64'
+            className={`overflow-y-auto p-3 sm:p-4 transition-all ${
+              dockExpanded ? 'max-h-[60vh] sm:max-h-[460px]' : 'max-h-56 sm:max-h-64'
             }`}
           >
             {editorTab === 'text' ? (
@@ -948,6 +1022,7 @@ export const ScoreWorkspace: React.FC<ScoreWorkspaceProps> = ({
               />
             )}
           </div>
+          )}
         </div>
       </div>
     </div>

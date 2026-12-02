@@ -70,8 +70,10 @@ export const FingeringStudio: React.FC<FingeringStudioProps> = ({
 
   const activeNoteDef = matchedNote ?? OCARINA_NOTES.find((n) => n.midi === selectedMidi) ?? null;
 
+  const isNarrow = typeof window !== 'undefined' && window.innerWidth < 640;
+
   return (
-    <div className="flex h-full flex-col overflow-y-auto p-6 space-y-6">
+    <div className="flex h-full flex-col overflow-y-auto p-3 sm:p-6 space-y-4 sm:space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -118,10 +120,10 @@ export const FingeringStudio: React.FC<FingeringStudioProps> = ({
             )}
           </div>
 
-          <div className="my-4 flex flex-col items-center">
+          <div className="my-3 sm:my-4 flex flex-col items-center">
             <OcarinaDiagram
               holes={customHoles}
-              size="lg"
+              size={isNarrow ? 'md' : 'lg'}
               interactive
               onToggleHole={handleToggleHole}
               disabled={matchedNote ? disabledSet.has(matchedNote.midi) : false}
@@ -252,7 +254,7 @@ export const FingeringStudio: React.FC<FingeringStudioProps> = ({
           </h3>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-7">
           {OCARINA_NOTES.map((note) => {
             const isDis = disabledSet.has(note.midi);
             const isSel = selectedMidi === note.midi;
@@ -314,10 +316,10 @@ export const FingeringStudio: React.FC<FingeringStudioProps> = ({
                 </div>
 
                 {/* Diagram */}
-                <div className="my-2">
+                <div className="my-1.5 sm:my-2">
                   <OcarinaDiagram
                     holes={note.holes}
-                    size="sm"
+                    size={isNarrow ? 'xs' : 'sm'}
                     disabled={isDis}
                     active={isPlay}
                   />

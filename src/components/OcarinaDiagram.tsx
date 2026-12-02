@@ -4,7 +4,7 @@ import type { FingeringMap, HoleKey } from '../types';
 
 interface OcarinaDiagramProps {
   holes: FingeringMap;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg';
   interactive?: boolean;
   onToggleHole?: (hole: HoleKey) => void;
   disabled?: boolean;
@@ -50,6 +50,7 @@ const HOLE_SPECS: HoleSpec[] = [
 ];
 
 const SIZE_MAP = {
+  xs: { width: 64, height: 40 },
   sm: { width: 92, height: 58 },
   md: { width: 148, height: 92 },
   lg: { width: 320, height: 200 },
@@ -85,7 +86,7 @@ export const OcarinaDiagram: React.FC<OcarinaDiagramProps> = ({
               ? 'fill-indigo-500/15 stroke-indigo-500 dark:fill-indigo-400/20 dark:stroke-indigo-400'
               : 'fill-slate-100 stroke-slate-300 dark:fill-slate-800/90 dark:stroke-slate-600'
         }
-        strokeWidth={size === 'sm' ? 2.4 : 2}
+        strokeWidth={size === 'xs' ? 2.8 : size === 'sm' ? 2.4 : 2}
       />
 
       {/* Mouthpiece notch on bottom-left */}
