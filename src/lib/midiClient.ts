@@ -10,6 +10,7 @@ const ALLOWED_DOWNLOAD_HOSTS = new Set([
   'www.midis101.com',
   'midilatino.net',
   'www.midilatino.net',
+  'raw.githubusercontent.com',
 ]);
 
 function stripAccents(str: string): string {
@@ -94,7 +95,86 @@ async function nativeGetJson<T>(url: string): Promise<T | null> {
   }
 }
 
-// ---------- Native Android/Capacitor HTTP search across all 4 libraries ----------
+// ---------- Native Android/Capacitor HTTP search across all 5 libraries ----------
+
+interface MidisayaEntry {
+  path: string;
+  title: string;
+  artist: string;
+  normSearch: string;
+  hasMelodyTag: boolean;
+}
+let midisayaNativeCache: MidisayaEntry[] | null = null;
+
+async function searchMidisayaNative(query: string): Promise<MidiSearchResult[]> {
+  if (!midisayaNativeCache) {
+    const json = await nativeGetJson<{ tree?: Array<{ path: string; type: string }> }>(
+      'https://api.github.com/repos/wachin/midisaya/git/trees/main?recursive=1'
+    );
+    if (!json?.tree) return [];
+    midisayaNativeCache = json.tree
+      .filter((x) => x.type === 'blob' && /\.mid$/i.test(x.path))
+      .map((x) => {
+        const parts = x.path.split('/');
+        const fileName = parts[parts.length - 1];
+        const folderArtist =
+          parts.length >= 3 && parts[0] === 'Autores' ? parts[1] : 'Música Cristiana';
+        const hasMelodyTag = /\)M\.mid$/i.test(fileName) || /CM\.mid$/i.test(fileName);
+        const cleaned = fileName
+          .replace(/\.midi?$/i, '')
+          .replace(/\([^)]*🎹[^)]*\)[A-Za-z]*$/u, '')
+          .replace(/\([^)]*MIDI[^)]*\)[A-Za-z]*$/i, '')
+          .trim();
+        let title = cleaned;
+        let artist = folderArtist;
+        const dashIdx = cleaned.lastIndexOf(' - ');
+        if (dashIdx > 0) {
+          title = cleaned.slice(0, dashIdx).trim();
+          const afterDash = cleaned.slice(dashIdx + 3).trim();
+          if (afterDash && !/^(no conocido|desconocido|d\.?\s*r\.?\s*a\.?)$/i.test(afterDash)) {
+            artist = afterDash;
+          }
+        }
+        return {
+          path: x.path,
+          title: hasMelodyTag ? `${title} (Melodía)` : title,
+          artist,
+          normSearch: stripAccents(`${title} ${artist} ${folderArtist}`).toLowerCase(),
+          hasMelodyTag,
+        };
+      });
+  }
+
+  const normQ = stripAccents(query).toLowerCase().trim();
+  const words = normQ.split(/\s+/).filter((w) => w.length >= 2);
+  if (words.length === 0) return [];
+
+  const scored: Array<{ entry: MidisayaEntry; score: number }> = [];
+  for (const entry of midisayaNativeCache) {
+    let matches = 0;
+    for (const w of words) {
+      if (entry.normSearch.includes(w)) matches++;
+    }
+    if (matches === 0) continue;
+    if (words.length >= 2 && matches < Math.ceil(words.length * 0.6)) continue;
+    let score = matches * 4;
+    if (entry.normSearch.includes(normQ)) score += 6;
+    if (entry.hasMelodyTag) score += 2.5;
+    scored.push({ entry, score });
+  }
+  scored.sort((a, b) => b.score - a.score);
+
+  return scored.slice(0, 20).map(({ entry }) => ({
+    id: `ms-${entry.path}`,
+    title: entry.title,
+    artist: entry.artist,
+    source: 'Midisaya' as const,
+    downloadUrl: `https://raw.githubusercontent.com/wachin/midisaya/main/${entry.path
+      .split('/')
+      .map((s) => encodeURIComponent(s))
+      .join('/')}`,
+  }));
+}
 
 interface MidiLatinoArtist {
   param: string;
@@ -287,14 +367,15 @@ export const midiClient = {
     const trimmed = query.trim();
     if (!trimmed) return [];
 
-    const [ml, m101, mw, bm] = await Promise.all([
+    const [ms, ml, m101, mw, bm] = await Promise.all([
+      searchMidisayaNative(trimmed),
       searchMidiLatinoNative(trimmed),
       searchMidis101Native(trimmed),
       searchMidiWorldNative(trimmed),
       searchBitMidiNative(trimmed),
     ]);
 
-    const combined = [...ml, ...m101, ...mw, ...bm];
+    const combined = [...ms, ...ml, ...m101, ...mw, ...bm];
     const normFull = stripAccents(trimmed).toLowerCase();
     const terms = normFull.split(/\s+/).filter(Boolean);
 
@@ -304,15 +385,27 @@ export const midiClient = {
       const scoreA =
         (hayA.includes(normFull) ? 5 : 0) +
         terms.reduce((acc, t) => acc + (hayA.includes(t) ? 2 : 0), 0) +
-        (a.source === 'MidiLatino' ? 0.5 : 0);
+        (a.source === 'Midisaya'
+          ? a.title.includes('(Melodía)')
+            ? 1.0
+            : 0.6
+          : a.source === 'MidiLatino'
+            ? 0.5
+            : 0);
       const scoreB =
         (hayB.includes(normFull) ? 5 : 0) +
         terms.reduce((acc, t) => acc + (hayB.includes(t) ? 2 : 0), 0) +
-        (b.source === 'MidiLatino' ? 0.5 : 0);
+        (b.source === 'Midisaya'
+          ? b.title.includes('(Melodía)')
+            ? 1.0
+            : 0.6
+          : b.source === 'MidiLatino'
+            ? 0.5
+            : 0);
       return scoreB - scoreA;
     });
 
-    return combined.slice(0, 36);
+    return combined.slice(0, 40);
   },
 
   async download(rawUrl: string): Promise<Uint8Array> {
@@ -360,3 +453,4 @@ export const midiClient = {
     return bytes;
   },
 };
+

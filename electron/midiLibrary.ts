@@ -9,6 +9,7 @@ const ALLOWED_DOWNLOAD_HOSTS = new Set([
   'www.midis101.com',
   'midilatino.net',
   'www.midilatino.net',
+  'raw.githubusercontent.com',
 ]);
 
 function stripAccents(str: string): string {
@@ -61,6 +62,117 @@ function cleanMidiTitle(raw: string, fallbackArtist = 'Biblioteca MIDI'): {
     };
   }
   return { title: noExt, artist: fallbackArtist };
+}
+
+// ---------- Source 0: Midisaya (6,440+ Christian / Alabanza / Adoración Spanish MIDIs) ----------
+
+interface MidisayaEntry {
+  path: string;
+  title: string;
+  artist: string;
+  normSearch: string;
+  hasMelodyTag: boolean;
+}
+
+let midisayaCache: MidisayaEntry[] | null = null;
+let midisayaCacheTime = 0;
+
+function parseMidisayaPath(filePath: string): MidisayaEntry {
+  const parts = filePath.split('/');
+  const fileName = parts[parts.length - 1];
+  const folderArtist = parts.length >= 3 && parts[0] === 'Autores' ? parts[1] : 'Música Cristiana';
+
+  const hasMelodyTag = /\)M\.mid$/i.test(fileName) || /CM\.mid$/i.test(fileName);
+  const cleaned = fileName
+    .replace(/\.midi?$/i, '')
+    .replace(/\([^)]*🎹[^)]*\)[A-Za-z]*$/u, '')
+    .replace(/\([^)]*MIDI[^)]*\)[A-Za-z]*$/i, '')
+    .trim();
+
+  let title = cleaned;
+  let artist = folderArtist;
+  const dashIdx = cleaned.lastIndexOf(' - ');
+  if (dashIdx > 0) {
+    title = cleaned.slice(0, dashIdx).trim();
+    const afterDash = cleaned.slice(dashIdx + 3).trim();
+    if (afterDash && !/^(no conocido|desconocido|d\.?\s*r\.?\s*a\.?)$/i.test(afterDash)) {
+      artist = afterDash;
+    }
+  }
+
+  return {
+    path: filePath,
+    title: hasMelodyTag ? `${title} (Melodía)` : title,
+    artist,
+    normSearch: stripAccents(`${title} ${artist} ${folderArtist}`).toLowerCase(),
+    hasMelodyTag,
+  };
+}
+
+async function getMidisayaIndex(): Promise<MidisayaEntry[]> {
+  if (midisayaCache && Date.now() - midisayaCacheTime < 60 * 60 * 1000) {
+    return midisayaCache;
+  }
+  try {
+    const res = await fetch(
+      'https://api.github.com/repos/wachin/midisaya/git/trees/main?recursive=1',
+      {
+        headers: { 'User-Agent': 'OcarinaStudio12H/1.0' },
+        signal: AbortSignal.timeout(12000),
+      }
+    );
+    if (!res.ok) return midisayaCache ?? [];
+    const json = (await res.json()) as { tree?: Array<{ path: string; type: string }> };
+    const entries = (json.tree ?? [])
+      .filter((x) => x.type === 'blob' && /\.mid$/i.test(x.path))
+      .map((x) => parseMidisayaPath(x.path));
+    midisayaCache = entries;
+    midisayaCacheTime = Date.now();
+    return entries;
+  } catch {
+    return midisayaCache ?? [];
+  }
+}
+
+async function searchMidisaya(query: string): Promise<MidiSearchResult[]> {
+  const index = await getMidisayaIndex();
+  if (index.length === 0) return [];
+
+  const normQ = stripAccents(query).toLowerCase().trim();
+  const words = normQ.split(/\s+/).filter((w) => w.length >= 2);
+  if (words.length === 0) return [];
+
+  const scored: Array<{ entry: MidisayaEntry; score: number }> = [];
+  for (const entry of index) {
+    let matches = 0;
+    for (const w of words) {
+      if (entry.normSearch.includes(w)) matches++;
+    }
+    if (matches === 0) continue;
+    // If multi-word query, require at least half the words (or all if 2 words)
+    if (words.length >= 2 && matches < Math.ceil(words.length * 0.6)) continue;
+
+    let score = matches * 4;
+    if (entry.normSearch.includes(normQ)) score += 6;
+    if (entry.hasMelodyTag) score += 2.5; // prefer versions explicitly marked with melody!
+    scored.push({ entry, score });
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+
+  return scored.slice(0, 20).map(({ entry }) => {
+    const encodedPath = entry.path
+      .split('/')
+      .map((seg) => encodeURIComponent(seg))
+      .join('/');
+    return {
+      id: `ms-${entry.path}`,
+      title: entry.title,
+      artist: entry.artist,
+      source: 'Midisaya' as const,
+      downloadUrl: `https://raw.githubusercontent.com/wachin/midisaya/main/${encodedPath}`,
+    };
+  });
 }
 
 // ---------- Source 1: MidiLatino (100% Spanish & Latin catalog) ----------
@@ -328,21 +440,22 @@ async function searchBitMidi(query: string): Promise<MidiSearchResult[]> {
 }
 
 /**
- * Searches 4 open public MIDI libraries in parallel (MidiLatino, Midis101, MidiWorld, BitMidi)
- * with Spanish accent normalization and smart multi-word relevance ranking.
+ * Searches 5 open public MIDI libraries in parallel (Midisaya Cristianas, MidiLatino, Midis101,
+ * MidiWorld, BitMidi) with Spanish accent normalization and smart multi-word relevance ranking.
  */
 export async function searchOnlineMidiLibraries(query: string): Promise<MidiSearchResult[]> {
   const trimmed = query.trim();
   if (!trimmed) return [];
 
-  const [mlResults, m101Results, mwResults, bmResults] = await Promise.all([
+  const [msResults, mlResults, m101Results, mwResults, bmResults] = await Promise.all([
+    searchMidisaya(trimmed),
     searchMidiLatino(trimmed),
     searchMidis101(trimmed),
     searchMidiWorld(trimmed),
     searchBitMidi(trimmed),
   ]);
 
-  const combined = [...mlResults, ...m101Results, ...mwResults, ...bmResults];
+  const combined = [...msResults, ...mlResults, ...m101Results, ...mwResults, ...bmResults];
   const normFull = stripAccents(trimmed).toLowerCase();
   const terms = normFull.split(/\s+/).filter(Boolean);
 
@@ -356,14 +469,15 @@ export async function searchOnlineMidiLibraries(query: string): Promise<MidiSear
     const termScoreA = terms.reduce((acc, t) => acc + (hayA.includes(t) ? 2 : 0), 0);
     const termScoreB = terms.reduce((acc, t) => acc + (hayB.includes(t) ? 2 : 0), 0);
 
-    // Slight priority for curated Spanish MidiLatino catalog when scores tie
-    const bonusA = a.source === 'MidiLatino' ? 0.5 : 0;
-    const bonusB = b.source === 'MidiLatino' ? 0.5 : 0;
+    const bonusA =
+      a.source === 'Midisaya' ? (a.title.includes('(Melodía)') ? 1.0 : 0.6) : a.source === 'MidiLatino' ? 0.5 : 0;
+    const bonusB =
+      b.source === 'Midisaya' ? (b.title.includes('(Melodía)') ? 1.0 : 0.6) : b.source === 'MidiLatino' ? 0.5 : 0;
 
     return exactB + termScoreB + bonusB - (exactA + termScoreA + bonusA);
   });
 
-  return combined.slice(0, 36);
+  return combined.slice(0, 40);
 }
 
 /**

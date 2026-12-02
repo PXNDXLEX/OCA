@@ -52,7 +52,7 @@ export interface MidiSearchResult {
   id: string;
   title: string;
   artist: string;
-  source: 'MidiLatino' | 'Midis101' | 'MidiWorld' | 'BitMidi';
+  source: 'Midisaya' | 'MidiLatino' | 'Midis101' | 'MidiWorld' | 'BitMidi';
   downloadUrl: string;
 }
 

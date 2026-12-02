@@ -32,18 +32,19 @@ interface MidiLibraryImporterProps {
 }
 
 const QUICK_SEARCHES = [
+  'Alaba a Dios',
+  'Aleluya',
+  'Marcos Witt',
+  'Sublime Gracia',
   'Soda Stereo',
   'Maná',
   'Luis Miguel',
-  'Shakira',
-  'Juanes',
-  'Mecano',
   'Crawling Linkin Park',
   'Zelda',
-  'Super Mario',
 ];
 
 const SOURCE_BADGE_CLASS: Record<MidiSearchResult['source'], string> = {
+  Midisaya: 'bg-purple-500/15 text-purple-700 dark:text-purple-300',
   MidiLatino: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
   Midis101: 'bg-teal-500/15 text-teal-700 dark:text-teal-300',
   MidiWorld: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
@@ -251,9 +252,10 @@ export const MidiLibraryImporter: React.FC<MidiLibraryImporterProps> = ({
                 Biblioteca de Partituras MIDI Online (Notas 100% exactas por instrumento)
               </h4>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Busca en 4 bibliotecas abiertas: <strong>MidiLatino</strong> (español/latino),{' '}
-                <strong>Midis101</strong>, <strong>MidiWorld</strong> y <strong>BitMidi</strong>, o
-                abre un <code>.mid</code> local.
+                Busca en 5 bibliotecas abiertas: <strong>Midisaya</strong> (+6,400 cristianas y
+                alabanzas), <strong>MidiLatino</strong> (español), <strong>Midis101</strong>,{' '}
+                <strong>MidiWorld</strong> y <strong>BitMidi</strong>, o abre un <code>.mid</code>{' '}
+                local.
               </p>
             </div>
           </div>
@@ -285,7 +287,7 @@ export const MidiLibraryImporter: React.FC<MidiLibraryImporterProps> = ({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') void handleSearch();
               }}
-              placeholder="Ej: Soda Stereo, Maná, Luis Miguel, Shakira, Juanes, Zelda, Crawling..."
+              placeholder="Ej: Alaba a Dios, Aleluya, Marcos Witt, Sublime Gracia, Soda Stereo, Zelda..."
               className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-3 pl-9 text-xs text-slate-800 outline-none focus:border-emerald-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:focus:bg-slate-900"
             />
           </div>
