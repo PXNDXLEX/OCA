@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { midiClient } from '../lib/midiClient';
 import { mergeSelectedMidiTracks, parseMidiFile, type ParsedMidiResult } from '../lib/midiParser';
+import { parseMusicXmlFile } from '../lib/musicXmlParser';
 import { getMidiLabel } from '../lib/ocarinaData';
 import { ocarinaSynth } from '../lib/ocarinaSynth';
 import { serializeScoreToText } from '../lib/scoreParser';
@@ -67,7 +68,10 @@ export const MidiLibraryImporter: React.FC<MidiLibraryImporterProps> = ({
     null
   );
   const [parsedMidi, setParsedMidi] = useState<ParsedMidiResult | null>(null);
-  const [rawMidiBytes, setRawMidiBytes] = useState<Uint8Array | null>(null);
+  const [rawFileBytes, setRawFileBytes] = useState<{
+    bytes: Uint8Array;
+    format: 'midi' | 'musicxml';
+  } | null>(null);
   const [selectedTrackIndices, setSelectedTrackIndices] = useState<number[]>([]);
   const [autoTranspose, setAutoTranspose] = useState(true);
   const [previewPlayingTrack, setPreviewPlayingTrack] = useState<number | null>(null);
@@ -79,18 +83,25 @@ export const MidiLibraryImporter: React.FC<MidiLibraryImporterProps> = ({
 
   // Re-parse preview notes cleanly when autoTranspose / disabledMidis / notationStyle changes
   useEffect(() => {
-    if (!rawMidiBytes) return;
+    if (!rawFileBytes) return;
     try {
-      const reparsed = parseMidiFile(rawMidiBytes, {
-        disabledMidis,
-        autoTranspose,
-        notationStyle,
-      });
+      const reparsed =
+        rawFileBytes.format === 'musicxml'
+          ? parseMusicXmlFile(rawFileBytes.bytes, {
+              disabledMidis,
+              autoTranspose,
+              notationStyle,
+            })
+          : parseMidiFile(rawFileBytes.bytes, {
+              disabledMidis,
+              autoTranspose,
+              notationStyle,
+            });
       setParsedMidi(reparsed);
     } catch {
       // ignore
     }
-  }, [rawMidiBytes, disabledMidis, autoTranspose, notationStyle]);
+  }, [rawFileBytes, disabledMidis, autoTranspose, notationStyle]);
 
   const handleSearch = async (overrideQuery?: string) => {
     const q = (overrideQuery ?? query).trim();
@@ -127,23 +138,38 @@ export const MidiLibraryImporter: React.FC<MidiLibraryImporterProps> = ({
     }
   };
 
-  const loadMidiBytes = (bytes: Uint8Array, title: string, artist: string) => {
+  const loadScoreBytes = (
+    bytes: Uint8Array,
+    title: string,
+    artist: string,
+    format: 'midi' | 'musicxml' = 'midi'
+  ) => {
     ocarinaSynth.stopAll();
     setPreviewPlayingTrack(null);
-    const parsed = parseMidiFile(bytes, {
-      disabledMidis,
-      autoTranspose,
-      notationStyle,
-    });
+    const parsed =
+      format === 'musicxml'
+        ? parseMusicXmlFile(bytes, {
+            disabledMidis,
+            autoTranspose,
+            notationStyle,
+          })
+        : parseMidiFile(bytes, {
+            disabledMidis,
+            autoTranspose,
+            notationStyle,
+          });
     if (parsed.tracks.length === 0) {
-      setError('Este archivo MIDI no contiene pistas melódicas (solo percusión o está vacío).');
+      setError('Este archivo no contiene pistas melódicas tocables (solo percusión o vacío).');
       setParsedMidi(null);
-      setRawMidiBytes(null);
+      setRawFileBytes(null);
       return;
     }
-    setRawMidiBytes(bytes);
+    const xmlMeta = parsed as { title?: string; artist?: string };
+    const finalTitle = format === 'musicxml' && xmlMeta.title ? xmlMeta.title : title;
+    const finalArtist = format === 'musicxml' && xmlMeta.artist ? xmlMeta.artist : artist;
+    setRawFileBytes({ bytes, format });
     setParsedMidi(parsed);
-    setLoadedSongMeta({ title, artist });
+    setLoadedSongMeta({ title: finalTitle, artist: finalArtist });
     const rec = parsed.tracks.find((t) => t.recommended) ?? parsed.tracks[0];
     setSelectedTrackIndices([rec.trackIndex]);
   };
@@ -154,7 +180,7 @@ export const MidiLibraryImporter: React.FC<MidiLibraryImporterProps> = ({
     setLoadingMidiId(item.id);
     try {
       const bytes = await midiClient.download(item.downloadUrl);
-      loadMidiBytes(bytes, item.title, `${item.artist} (${item.source})`);
+      loadScoreBytes(bytes, item.title, `${item.artist} (${item.source})`, 'midi');
     } catch (err) {
       setError(
         err instanceof Error
@@ -173,14 +199,18 @@ export const MidiLibraryImporter: React.FC<MidiLibraryImporterProps> = ({
     setError(null);
     try {
       const buf = await file.arrayBuffer();
-      loadMidiBytes(
+      const isXml = /\.(musicxml|xml|mxl)$/i.test(file.name);
+      loadScoreBytes(
         new Uint8Array(buf),
-        file.name.replace(/\.midi?$/i, ''),
-        'Archivo MIDI local'
+        file.name.replace(/\.(midi?|musicxml|xml|mxl)$/i, ''),
+        isXml ? 'Partitura MusicXML' : 'Archivo MIDI local',
+        isXml ? 'musicxml' : 'midi'
       );
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'No se pudo leer el archivo .mid seleccionado.'
+        err instanceof Error
+          ? err.message
+          : 'No se pudo leer el archivo .mid / .musicxml seleccionado.'
       );
     }
   };
@@ -252,10 +282,10 @@ export const MidiLibraryImporter: React.FC<MidiLibraryImporterProps> = ({
                 Biblioteca de Partituras MIDI Online (Notas 100% exactas por instrumento)
               </h4>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Busca en 5 bibliotecas abiertas: <strong>Midisaya</strong> (+6,400 cristianas y
-                alabanzas), <strong>MidiLatino</strong> (español), <strong>Midis101</strong>,{' '}
-                <strong>MidiWorld</strong> y <strong>BitMidi</strong>, o abre un <code>.mid</code>{' '}
-                local.
+                Busca en 5 bibliotecas abiertas: <strong>Midisaya</strong> (+6,400 cristianas),{' '}
+                <strong>MidiLatino</strong>, <strong>Midis101</strong>, <strong>MidiWorld</strong>{' '}
+                y <strong>BitMidi</strong>, o importa archivos <code>.mid</code> y{' '}
+                <code>.musicxml / .mxl</code> (MuseScore).
               </p>
             </div>
           </div>
@@ -263,7 +293,7 @@ export const MidiLibraryImporter: React.FC<MidiLibraryImporterProps> = ({
           <input
             ref={fileInputRef}
             type="file"
-            accept=".mid,.midi"
+            accept=".mid,.midi,.musicxml,.xml,.mxl"
             onChange={(e) => void handleLocalMidiPick(e)}
             className="hidden"
           />
@@ -273,7 +303,7 @@ export const MidiLibraryImporter: React.FC<MidiLibraryImporterProps> = ({
             className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-indigo-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
           >
             <FolderOpen className="h-3.5 w-3.5 text-indigo-500" />
-            Abrir .MID local
+            Abrir .MID / .MusicXML
           </button>
         </div>
 

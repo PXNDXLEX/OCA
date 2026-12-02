@@ -83,6 +83,26 @@ app.whenReady().then(async () => {
   );
   ipcMain.handle('midi:search', (_e, query: string) => searchOnlineMidiLibraries(query));
   ipcMain.handle('midi:download', (_e, url: string) => downloadOnlineMidiInMemory(url));
+  ipcMain.handle('ai:loadBasicPitchModel', () => {
+    const modelDirCandidates = [
+      path.join(__dirname, '..', 'dist', 'models', 'basic-pitch'),
+      path.join(app.getAppPath(), 'dist', 'models', 'basic-pitch'),
+      path.join(app.getAppPath(), 'public', 'models', 'basic-pitch'),
+    ];
+    for (const dir of modelDirCandidates) {
+      const jsonPath = path.join(dir, 'model.json');
+      const binPath = path.join(dir, 'group1-shard1of1.bin');
+      if (fs.existsSync(jsonPath) && fs.existsSync(binPath)) {
+        const modelJson = fs.readFileSync(jsonPath, 'utf8');
+        const buf = fs.readFileSync(binPath);
+        return {
+          modelJson,
+          weightData: new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength),
+        };
+      }
+    }
+    throw new Error('No se encontraron los pesos del modelo IA Basic Pitch.');
+  });
 
   createWindow();
 

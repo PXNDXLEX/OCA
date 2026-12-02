@@ -15,6 +15,7 @@ const api: OcarinaBridgeAPI = {
   fetchYouTubeAudio: (url: string) => ipcRenderer.invoke('youtube:fetchAudio', url),
   searchOnlineMidi: (query: string) => ipcRenderer.invoke('midi:search', query),
   downloadOnlineMidi: (url: string) => ipcRenderer.invoke('midi:download', url),
+  loadBasicPitchModel: () => ipcRenderer.invoke('ai:loadBasicPitchModel'),
 };
 
 contextBridge.exposeInMainWorld('ocarinaAPI', api);

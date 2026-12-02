@@ -140,6 +140,7 @@ export interface OcarinaBridgeAPI {
   fetchYouTubeAudio: (url: string) => Promise<YouTubeAudioResult>;
   searchOnlineMidi: (query: string) => Promise<MidiSearchResult[]>;
   downloadOnlineMidi: (url: string) => Promise<Uint8Array>;
+  loadBasicPitchModel: () => Promise<{ modelJson: string; weightData: Uint8Array }>;
 }
 
 declare global {

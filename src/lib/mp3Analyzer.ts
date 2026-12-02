@@ -22,8 +22,9 @@ import type {
 } from '../types';
 
 export interface AudioAnalysisOptions {
-  minNoteMs?: number;        // default 115ms
-  sensitivity?: number;      // 0.1 to 1.0 (default 0.65)
+  engine?: 'ai' | 'dsp';     // 'ai' = Spotify Basic Pitch neural net (default), 'dsp' = fast FFT
+  minNoteMs?: number;        // default 130ms
+  sensitivity?: number;      // 0.1 to 1.0 (default 0.6)
   startSec?: number;         // default 0
   maxDurationSec?: number;   // default 90s
   disabledMidis?: number[];
@@ -726,6 +727,17 @@ export async function analyzeAudioArrayBuffer(
     audioBuffer = await ctx.decodeAudioData(arrayBuffer.slice(0));
   } finally {
     await ctx.close();
+  }
+
+  const engine = options.engine ?? 'ai';
+  if (engine === 'ai') {
+    try {
+      const { analyzeWithBasicPitchAI } = await import('./basicPitchEngine');
+      return await analyzeWithBasicPitchAI(audioBuffer, options);
+    } catch (err) {
+      console.warn('Basic Pitch AI fallback to FFT DSP:', err);
+      options.onProgress?.(16, 'Cambiando a motor espectral FFT...');
+    }
   }
 
   options.onProgress?.(16, 'Preparando canales estéreo y forma de onda...');

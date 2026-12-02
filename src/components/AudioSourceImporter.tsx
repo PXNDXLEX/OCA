@@ -50,8 +50,9 @@ export const AudioSourceImporter: React.FC<AudioSourceImporterProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const [youtubeUrl, setYoutubeUrl] = useState('');
 
+  const [engine, setEngine] = useState<'ai' | 'dsp'>('ai');
   const [sensitivity, setSensitivity] = useState(0.6);
-  const [minNoteMs, setMinNoteMs] = useState(155);
+  const [minNoteMs, setMinNoteMs] = useState(140);
   const [startSec, setStartSec] = useState(0);
   const [maxDurationSec, setMaxDurationSec] = useState(90);
   const [autoTranspose, setAutoTranspose] = useState(true);
@@ -112,6 +113,7 @@ export const AudioSourceImporter: React.FC<AudioSourceImporterProps> = ({
     try {
       const cleanName = file.name.replace(/\.[^.]+$/, '');
       const res = await analyzeAudioFile(file, {
+        engine,
         sensitivity,
         minNoteMs,
         startSec,
@@ -167,6 +169,7 @@ export const AudioSourceImporter: React.FC<AudioSourceImporterProps> = ({
       ) as ArrayBuffer;
 
       const res = await analyzeAudioArrayBuffer(buf, {
+        engine,
         sensitivity,
         minNoteMs,
         startSec,
@@ -387,7 +390,34 @@ export const AudioSourceImporter: React.FC<AudioSourceImporterProps> = ({
         <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/70">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             <Layers className="h-4 w-4 text-indigo-500" />
-            Separación de instrumentos
+            Motor y separación
+          </div>
+
+          <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 text-[11px] font-bold dark:bg-slate-800">
+            <button
+              type="button"
+              onClick={() => setEngine('ai')}
+              className={`rounded-lg py-1 transition cursor-pointer ${
+                engine === 'ai'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300'
+              }`}
+              title="Red neuronal Spotify Basic Pitch (offline) — máxima precisión en canciones modernas, worship e IA"
+            >
+              IA Basic Pitch
+            </button>
+            <button
+              type="button"
+              onClick={() => setEngine('dsp')}
+              className={`rounded-lg py-1 transition cursor-pointer ${
+                engine === 'dsp'
+                  ? 'bg-indigo-600 text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300'
+              }`}
+              title="Motor espectral FFT rápido"
+            >
+              FFT Rápido
+            </button>
           </div>
 
           <div>
