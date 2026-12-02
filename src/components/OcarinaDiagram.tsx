@@ -22,38 +22,37 @@ interface HoleSpec {
 }
 
 /**
- * Ergonomic 12-hole Alto C transverse ocarina layout (viewBox 0 0 180 112).
- * Top row: Left hand (L4, L3, L2, L1) + Right hand (R1, R2, R3, R4)
- * Subholes: Ls (near L2), Rs (near R2)
- * Bottom underside pills: Left Thumb (LT) and Right Thumb (RT)
+ * Authentic 12-hole Alto C transverse ocarina layout (viewBox 0 0 188 116),
+ * modeled directly after a real 12H ocarina:
+ * - Left hand ascending diagonal: L4 -> L3 (with tiny Ls tucked below) -> L2 -> L1 (highest)
+ * - Right hand ergonomic sweep: R1 (low center) -> R2 (with Rs directly above) -> R3 -> R4 (pointed tip)
+ * - Underside thumb tray: Left Thumb (LT) and Right Thumb (RT) cleanly separated below
  */
 const HOLE_SPECS: HoleSpec[] = [
-  // Left hand top 4 holes (ergonomic arch)
-  { key: 'L4', cx: 28, cy: 48, r: 6.2 },
-  { key: 'L3', cx: 45, cy: 36, r: 7.4 },
-  { key: 'L2', cx: 63, cy: 31, r: 7.8 },
-  { key: 'L1', cx: 81, cy: 36, r: 7.4 },
-  // Left subhole (small, below L2)
-  { key: 'Ls', cx: 66, cy: 47, r: 3.9, isSub: true },
+  // Left hand (4 main holes climbing diagonally up-right + tiny subhole directly under L3)
+  { key: 'L4', cx: 25, cy: 44, r: 5.6 },
+  { key: 'L3', cx: 44.5, cy: 42, r: 7.4 },
+  { key: 'Ls', cx: 48, cy: 55.5, r: 3.1, isSub: true },
+  { key: 'L2', cx: 67, cy: 33.5, r: 7.4 },
+  { key: 'L1', cx: 89, cy: 23.5, r: 7.2 },
 
-  // Right hand top 4 holes (ergonomic arch)
-  { key: 'R1', cx: 103, cy: 36, r: 7.8 },
-  { key: 'R2', cx: 121, cy: 31, r: 7.6 },
-  { key: 'R3', cx: 139, cy: 36, r: 7.2 },
-  { key: 'R4', cx: 155, cy: 48, r: 6.2 },
-  // Right subhole (small, below R2)
-  { key: 'Rs', cx: 118, cy: 47, r: 4.3, isSub: true },
+  // Right hand (low-center R1, paired Rs above R2, then R3 and small R4 toward the pointed tip)
+  { key: 'R1', cx: 97, cy: 53, r: 6.9 },
+  { key: 'Rs', cx: 116, cy: 30, r: 3.8, isSub: true },
+  { key: 'R2', cx: 119.5, cy: 44.5, r: 6.1 },
+  { key: 'R3', cx: 142, cy: 38.5, r: 6.2 },
+  { key: 'R4', cx: 162.5, cy: 41.5, r: 4.8 },
 
-  // Underside thumb holes (clearly separated below with subtle label)
-  { key: 'LT', cx: 68, cy: 90, r: 8.2, isThumb: true },
-  { key: 'RT', cx: 116, cy: 90, r: 8.2, isThumb: true },
+  // Underside thumb holes (clearly separated below the body, right of the mouthpiece)
+  { key: 'LT', cx: 98, cy: 91, r: 7.6, isThumb: true },
+  { key: 'RT', cx: 138, cy: 91, r: 7.6, isThumb: true },
 ];
 
 const SIZE_MAP = {
-  xs: { width: 64, height: 40 },
-  sm: { width: 92, height: 58 },
-  md: { width: 148, height: 92 },
-  lg: { width: 320, height: 200 },
+  xs: { width: 66, height: 41 },
+  sm: { width: 94, height: 58 },
+  md: { width: 150, height: 93 },
+  lg: { width: 326, height: 202 },
 };
 
 export const OcarinaDiagram: React.FC<OcarinaDiagramProps> = ({
@@ -70,15 +69,15 @@ export const OcarinaDiagram: React.FC<OcarinaDiagramProps> = ({
 
   return (
     <svg
-      viewBox="0 0 184 114"
+      viewBox="0 0 188 116"
       width={dims.width}
       height={dims.height}
       className={`select-none overflow-visible ${className}`}
       aria-label="Diagrama de digitación de ocarina de 12 huecos"
     >
-      {/* Main ocarina ceramic body silhouette */}
+      {/* Authentic transverse 12H ocarina silhouette with seamless bottom-left mouthpiece */}
       <path
-        d="M 14 52 C 12 24, 46 10, 92 12 C 138 14, 174 28, 172 52 C 170 68, 146 74, 114 72 C 98 71, 86 71, 74 73 C 58 76, 46 84, 34 81 C 22 78, 16 66, 14 52 Z"
+        d="M 10 43 C 10 19, 39 10, 82 11 C 126 12, 166 24, 178 38 C 182 42, 181 46, 175 49 C 156 61, 117 71, 72 72 L 69 85 Q 58.5 87.5, 48 85 L 46 71 C 23 68, 10 58, 10 43 Z"
         className={
           disabled
             ? 'fill-rose-500/10 stroke-rose-400/70 dark:fill-rose-500/15 dark:stroke-rose-400/60'
@@ -87,38 +86,28 @@ export const OcarinaDiagram: React.FC<OcarinaDiagramProps> = ({
               : 'fill-slate-100 stroke-slate-300 dark:fill-slate-800/90 dark:stroke-slate-600'
         }
         strokeWidth={size === 'xs' ? 2.8 : size === 'sm' ? 2.4 : 2}
-      />
-
-      {/* Mouthpiece notch on bottom-left */}
-      <path
-        d="M 48 73 L 40 87 L 54 89 L 61 74"
-        className={
-          disabled
-            ? 'fill-rose-500/10 stroke-rose-400/60'
-            : active
-              ? 'fill-indigo-500/15 stroke-indigo-500 dark:stroke-indigo-400'
-              : 'fill-slate-100 stroke-slate-300 dark:fill-slate-800/90 dark:stroke-slate-600'
-        }
-        strokeWidth={size === 'sm' ? 2.2 : 1.8}
         strokeLinejoin="round"
       />
 
-      {/* Subtle center divider line between left and right hand */}
-      <line
-        x1="92"
-        y1="20"
-        x2="92"
-        y2="62"
-        className="stroke-slate-300/60 dark:stroke-slate-600/50"
-        strokeWidth="1.2"
-        strokeDasharray="2.5 2.5"
+      {/* Subtle mouthpiece collar accent line */}
+      <path
+        d="M 47.2 76.5 Q 58.5 78.2, 70 76.5"
+        className={
+          disabled
+            ? 'fill-none stroke-rose-400/40'
+            : active
+              ? 'fill-none stroke-indigo-500/45 dark:stroke-indigo-400/45'
+              : 'fill-none stroke-slate-300/80 dark:stroke-slate-600/70'
+        }
+        strokeWidth={size === 'xs' ? 1.6 : 1.3}
+        strokeLinecap="round"
       />
 
       {/* Underside thumb tray indicator */}
       <rect
-        x="52"
-        y="78"
-        width="80"
+        x="80"
+        y="79"
+        width="76"
         height="24"
         rx="12"
         className="fill-slate-200/45 stroke-slate-300/70 dark:fill-slate-900/60 dark:stroke-slate-700"
@@ -129,24 +118,24 @@ export const OcarinaDiagram: React.FC<OcarinaDiagramProps> = ({
       {showLabels && (
         <>
           <text
-            x="92"
-            y="109"
+            x="118"
+            y="111.5"
             textAnchor="middle"
-            className="fill-slate-400 dark:fill-slate-500 text-[7px] font-medium"
+            className="fill-slate-400 dark:fill-slate-500 text-[6.8px] font-medium"
           >
             PULGARES (PARTE INFERIOR)
           </text>
           <text
-            x="55"
-            y="21"
+            x="44"
+            y="8"
             textAnchor="middle"
             className="fill-slate-400 dark:fill-slate-500 text-[6.5px] font-semibold"
           >
             MANO IZQ.
           </text>
           <text
-            x="130"
-            y="21"
+            x="138"
+            y="14"
             textAnchor="middle"
             className="fill-slate-400 dark:fill-slate-500 text-[6.5px] font-semibold"
           >
@@ -188,7 +177,7 @@ export const OcarinaDiagram: React.FC<OcarinaDiagramProps> = ({
               <circle
                 cx={spec.cx}
                 cy={spec.cy}
-                r={spec.r + 3.5}
+                r={spec.r + 3.2}
                 className="fill-transparent group-hover:fill-indigo-500/20 transition-colors"
               />
             )}
@@ -197,14 +186,14 @@ export const OcarinaDiagram: React.FC<OcarinaDiagramProps> = ({
               cy={spec.cy}
               r={spec.r}
               className={`transition-all duration-150 ${closed ? closedClass : openClass}`}
-              strokeWidth={spec.isSub ? 1.5 : 1.9}
+              strokeWidth={spec.isSub ? 1.45 : 1.85}
             />
             {showLabels && !spec.isSub && (
               <text
                 x={spec.cx}
-                y={spec.cy + 2.3}
+                y={spec.cy + 2.1}
                 textAnchor="middle"
-                className={`pointer-events-none text-[5.5px] font-bold ${
+                className={`pointer-events-none text-[5.1px] font-bold ${
                   closed
                     ? 'fill-white dark:fill-slate-950'
                     : 'fill-slate-500 dark:fill-slate-400'
